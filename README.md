@@ -21,7 +21,7 @@ Repository ini sudah terhubung ke project Vercel. Setiap push ke branch `master`
 
 1. Tarik gambar/folder, atau gunakan Pilih Gambar / Pilih Folder.
 2. Atur kualitas 40–100 (default 80). Aktifkan **Ubah ukuran foto** untuk membatasi lebar/tinggi (1–8192 px, tanpa crop/distorsi). Foto kecil tidak diperbesar kecuali **Izinkan memperbesar foto kecil** dicentang.
-3. Aktifkan **Hapus background foto** untuk latar transparan. AI berjalan di browser; pemakaian pertama mengunduh model ±40 MB dari CDN IMG.LY, lalu tersimpan di cache.
+3. Aktifkan **Hapus background foto** untuk latar transparan. AI berjalan di browser; pemakaian pertama mengunduh model ±56 MB dari situs ini sendiri (`/bg-model/`), lalu tersimpan di cache. File model ada di `frontend/public/bg-model/`; untuk mengunduh ulang (misalnya setelah upgrade `@imgly/background-removal`, sesuaikan `VERSION` di script) jalankan `node scripts/fetch-bg-model.mjs`.
 4. Klik **Convert All**. Dua gambar diproses bersamaan (satu per satu saat hapus background aktif).
 5. Unduh satuan, **Download semua** (file terpisah), atau **Download ZIP**.
 6. Setelah batch selesai, pengaturan bisa diubah lalu **Terapkan & konversi ulang** memakai file asli.

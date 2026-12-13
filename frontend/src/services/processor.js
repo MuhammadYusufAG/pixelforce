@@ -74,7 +74,9 @@ async function removeBackgroundFrom(canvas, onStage) {
   bgModule ??= import('@imgly/background-removal');
   const { removeBackground } = await bgModule;
   const png = await toBlob(canvas, 'image/png');
-  const result = await removeBackground(png, { model: 'isnet_quint8', output: { format: 'image/png' } });
+  // Model files are served by this site (see scripts/fetch-bg-model.mjs), not IMG.LY's CDN.
+  const publicPath = new URL('/bg-model/', window.location.origin).href;
+  const result = await removeBackground(png, { publicPath, model: 'isnet_quint8', device: 'cpu', output: { format: 'image/png' } });
   const mask = await createImageBitmap(result);
   const out = makeCanvas(canvas.width, canvas.height);
   const ctx = out.getContext('2d');

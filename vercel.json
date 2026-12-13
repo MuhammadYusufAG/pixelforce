@@ -4,5 +4,9 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "frontend/dist",
-  "rewrites": [{ "source": "/((?!assets/|favicon\\.).*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/((?!assets/|bg-model/|favicon\\.).*)", "destination": "/index.html" }],
+  "headers": [
+    { "source": "/bg-model/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/bg-model/resources.json", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
+  ]
 }
