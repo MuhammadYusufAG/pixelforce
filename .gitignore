@@ -1,0 +1,12 @@
+node_modules/
+frontend/dist/
+backend/temp/
+*.log
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+.vercel/
+release/
