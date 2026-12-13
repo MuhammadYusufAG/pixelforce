@@ -9,10 +9,18 @@ export function targetSize(width, height, resize) {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-export function outputNameFor(name, taken) {
-  const stem = name.replace(/\.[^.]*$/, '').replace(/(?:\.(?:jpe?g|png|svg|webp))+$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 120).replace(/[. ]+$/g, '') || 'image';
-  let out = `${stem}.webp`, n = 2;
-  while (taken.has(out.toLowerCase())) out = `${stem} (${n++}).webp`;
+// Output formats. `quality` only applies to WebP; SVG uses `colors`.
+export const FORMATS = {
+  webp: { label: 'WebP', ext: 'webp', mime: 'image/webp' },
+  gif: { label: 'GIF', ext: 'gif', mime: 'image/gif' },
+  svg: { label: 'SVG', ext: 'svg', mime: 'image/svg+xml' },
+};
+const TRACE_SIDE = 1200;
+
+export function outputNameFor(name, taken, ext = 'webp') {
+  const stem = name.replace(/\.[^.]*$/, '').replace(/(?:\.(?:jpe?g|png|svg|webp|gif))+$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 120).replace(/[. ]+$/g, '') || 'image';
+  let out = `${stem}.${ext}`, n = 2;
+  while (taken.has(out.toLowerCase())) out = `${stem} (${n++}).${ext}`;
   taken.add(out.toLowerCase());
   return out;
 }
@@ -26,8 +34,13 @@ export function sniff(bytes, name) {
     if (actl !== -1 && (idat === -1 || actl < idat)) throw fail('PNG animasi belum didukung.');
     return 'png';
   }
+  if (bytes.length >= 16 && [0x52, 0x49, 0x46, 0x46].every((b, i) => bytes[i] === b) && [0x57, 0x45, 0x42, 0x50].every((b, i) => bytes[8 + i] === b)) {
+    const animated = String.fromCharCode(...bytes.slice(12, 16)) === 'VP8X' && (bytes[20] & 0x02) !== 0;
+    if (animated) throw fail('WebP animasi belum didukung.');
+    return 'webp';
+  }
   if (/\.svg$/i.test(name) && /<svg[\s>]/i.test(new TextDecoder().decode(bytes))) return 'svg';
-  throw fail('Isi file harus berupa JPEG, PNG, atau SVG.');
+  throw fail('Isi file harus berupa JPEG, PNG, WebP, atau SVG.');
 }
 
 function makeCanvas(width, height) {
@@ -88,10 +101,37 @@ async function removeBackgroundFrom(canvas, onStage) {
   return out;
 }
 
-export async function convertImage(file, { quality, resize, removeBackground }, onStage) {
-  const format = sniff(new Uint8Array(await file.slice(0, 65536).arrayBuffer()), file.name);
+function toGif(canvas) {
+  return import('gifenc').then(({ GIFEncoder, quantize, applyPalette }) => {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    // GIF only has on/off transparency, so partially transparent edges become solid or clear.
+    const palette = quantize(data, 256, { format: 'rgba4444', oneBitAlpha: true });
+    const index = applyPalette(data, palette, 'rgba4444');
+    const transparentIndex = palette.findIndex(c => c[3] === 0);
+    const gif = GIFEncoder();
+    gif.writeFrame(index, canvas.width, canvas.height, { palette, transparent: transparentIndex >= 0, transparentIndex });
+    gif.finish();
+    return new Blob([gif.bytes()], { type: 'image/gif' });
+  });
+}
+
+// Traces colour regions into vector paths. Good for logos and illustrations; photos become a stylised approximation.
+async function toSvg(canvas, width, height, colors) {
+  const mod = await import('imagetracerjs');
+  const ImageTracer = mod.default ?? mod;
+  const k = Math.min(1, TRACE_SIDE / Math.max(canvas.width, canvas.height));
+  const src = k < 1 ? draw({ source: canvas, width: canvas.width, height: canvas.height, vector: false }, Math.max(1, Math.round(canvas.width * k)), Math.max(1, Math.round(canvas.height * k))) : canvas;
+  const imageData = src.getContext('2d').getImageData(0, 0, src.width, src.height);
+  let svg = ImageTracer.imagedataToSVG(imageData, { numberofcolors: colors, viewbox: true, strokewidth: 0, ltres: 1, qtres: 1, pathomit: 8, colorsampling: 2, blurradius: 0 });
+  // The tracer emits invisible paths for transparent areas; drop them.
+  svg = svg.replace(/<path\b[^>]*\sopacity="0"[^>]*\/>\s*/g, '').replace('<svg ', `<svg width="${width}" height="${height}" `);
+  return new Blob([svg], { type: 'image/svg+xml' });
+}
+
+export async function convertImage(file, { format = 'webp', quality, colors = 16, resize, removeBackground }, onStage) {
+  const kind = sniff(new Uint8Array(await file.slice(0, 65536).arrayBuffer()), file.name);
   let image;
-  try { image = await decode(file, format); }
+  try { image = await decode(file, kind); }
   catch { throw fail('Gambar rusak atau tidak dapat dibaca browser.'); }
   try {
     if (image.width * image.height > MAX_PIXELS) throw fail('Gambar terlalu besar (maks. 40 megapiksel).');
@@ -103,8 +143,13 @@ export async function convertImage(file, { quality, resize, removeBackground }, 
       catch { throw fail('Background gagal dihapus. Periksa koneksi internet (model AI diunduh saat pertama dipakai), lalu coba lagi.'); }
     }
     onStage?.('encode');
-    const blob = await toBlob(canvas, 'image/webp', quality / 100);
-    if (blob.type !== 'image/webp') throw fail('Browser ini belum bisa membuat WebP. Gunakan Chrome, Edge, atau Firefox terbaru.');
+    let blob;
+    if (format === 'gif') blob = await toGif(canvas);
+    else if (format === 'svg') blob = await toSvg(canvas, width, height, colors);
+    else {
+      blob = await toBlob(canvas, 'image/webp', quality / 100);
+      if (blob.type !== 'image/webp') throw fail('Browser ini belum bisa membuat WebP. Gunakan Chrome, Edge, atau Firefox terbaru.');
+    }
     return { blob, width, height };
   } finally { image.close(); }
 }

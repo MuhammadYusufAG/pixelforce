@@ -5,3 +5,4 @@
 .background-settings .button{margin-top:12px}.thumbnail{background-color:#fff;background-image:linear-gradient(45deg,#e1e7e2 25%,transparent 25%),linear-gradient(-45deg,#e1e7e2 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e1e7e2 75%),linear-gradient(-45deg,transparent 75%,#e1e7e2 75%);background-size:12px 12px;background-position:0 0,0 6px,6px -6px,-6px 0}
 
 .download-hint,.download-status p{font-size:9px;line-height:1.6;color:#82907f;margin:9px 0}.download-status .text-button{margin:7px auto}.download-status{text-align:center}
+.format-options{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:23px}.format-options button{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid #cedecc;background:#f8fbf6;border-radius:7px;padding:12px 6px;font-size:12px;font-weight:600;color:#233d33}.format-options button.selected{border-color:#286348;background:#edf4ef;color:#286348}
